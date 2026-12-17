@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salud para Todos — Análisis Estratégico de Demanda</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --accent: #0284c7;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --warn: #b45309;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+    h1, h2, h3 { margin-top: 0; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 160px; }
+    label { font-size: 0.84rem; font-weight: 600; color: #334155; }
+    input, select, button { padding: 9px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.93rem; }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #e2e8f0; color: #0f172a; }
+    button.secondary:hover { background: #cbd5e1; }
+    button.accent { background: var(--accent); }
+    button.danger { background: var(--danger); }
+    button.warn { background: var(--warn); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: #e2e8f0; color: #0f172a; }
+    .badge.ok { background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fef3c7; color: #92400e; }
+    .badge.danger { background: #fee2e2; color: #991b1b; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 14px 0; }
+    .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .kpi span { font-size: 0.82rem; color: var(--muted); display: block; }
+    .kpi strong { display: block; font-size: 1.45rem; color: var(--primary); margin-top: 4px; }
+    .kpi small { display: block; margin-top: 4px; font-size: 0.8rem; color: #475569; }
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; }
+    @media (max-width: 860px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; min-height: 290px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: #f8fafc; font-size: 0.8rem; text-transform: uppercase; color: var(--muted); }
+    .msg { margin-top: 10px; font-size: 0.9rem; font-weight: 600; }
+    .err { color: var(--danger); }
+    .ok-txt { color: var(--ok); }
+    .hidden { display: none; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab-btn { background: #e2e8f0; color: #0f172a; }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Clínica "Salud para Todos" — Análisis Estratégico de Demanda</h1>
+      <p class="muted">Plataforma de control histórico (2023–2026), validación jerárquica y análisis comparativo de servicios médicos.</p>
+    </div>
+
+    <!-- PANTALLA DE INICIO DE SESIÓN -->
+    <div id="login-section" class="card">
+      <h2>Iniciar sesión</h2>
+      <p class="muted">Selecciona un perfil de prueba e ingresa su contraseña registrada en Supabase:</p>
+      <div class="row" style="margin-bottom: 14px;">
+        <button type="button" class="secondary" onclick="fillDemo('recepcionistasaludparatodos@gmail.com')">Usar Recepcionista (US-01)</button>
+        <button type="button" class="secondary" onclick="fillDemo('administrador02@gmail.com')">Usar Administrador (US-02)</button>
+        <button type="button" class="secondary" onclick="fillDemo('directorproyecto29@gmail.com')">Usar Director (US-03)</button>
+      </div>
+      <form id="login-form" class="row">
+        <div class="field">
+          <label for="email">Correo institucional</label>
+          <input id="email" type="email" required placeholder="correo@ejemplo.com" />
+        </div>
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" required placeholder="Tu contraseña" />
+        </div>
+        <button type="submit">Entrar al sistema</button>
+      </form>
+      <div id="login-msg" class="msg err"></div>
+    </div>
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div id="app-section" class="hidden">
+      <div class="card row no-print" style="justify-content: space-between; align-items: center;">
+        <div>
+          <strong id="user-email"></strong>
+          <span id="user-rol" class="badge"></span>
+        </div>
+        <div class="row">
+          <button type="button" class="secondary" onclick="refreshAll()">Actualizar datos</button>
+          <button type="button" class="danger" onclick="logout()">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <!-- NAVEGACIÓN RÁPIDA (<= 5 CLICS RNF-05) -->
+      <div class="tabs no-print" id="nav-tabs"></div>
+
+      <!-- MÓDULO 1: TABLERO ESTRATÉGICO Y GRÁFICAS (ADMIN Y DIRECTOR) -->
+      <div id="analytics-section" class="card hidden">
+        <div class="row" style="justify-content: space-between; align-items: center;">
+          <div>
+            <h2>Tablero de Demanda, Tendencias y Comparativa de Periodos</h2>
+            <p class="muted">Calculado exclusivamente sobre consultas <strong>APROBADAS</strong> y <strong>REALIZADAS</strong>.</p>
+          </div>
+          <div class="row no-print">
+            <button type="button" class="accent" onclick="exportarReporteExcel()">Exportar Reporte Excel (.xlsx)</button>
+            <button type="button" class="secondary" onclick="window.print()">Imprimir / Guardar PDF</button>
+          </div>
+        </div>
+
+        <div class="row no-print" style="background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid var(--border); margin-top: 10px;">
+          <div class="field">
+            <label for="filtro-esp">Especialidad</label>
+            <select id="filtro-esp" onchange="actualizarAnalitica()">
+              <option value="TODAS">Todas las especialidades</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="periodo-a-inicio">Periodo A — Inicio</label>
+            <input id="periodo-a-inicio" type="date" value="2026-01-01" min="2023-01-01" onchange="actualizarAnalitica()" />
+          </div>
+          <div class="field">
+            <label for="periodo-a-fin">Periodo A — Fin</label>
+            <input id="periodo-a-fin" type="date" min="2023-01-01" onchange="actualizarAnalitica()" />
+          </div>
+          <div class="field">
+            <label for="periodo-b-inicio">Periodo B (Comparar) — Inicio</label>
+            <input id="periodo-b-inicio" type="date" value="2025-01-01" min="2023-01-01" onchange="actualizarAnalitica()" />
+          </div>
+          <div class="field">
+            <label for="periodo-b-fin">Periodo B (Comparar) — Fin</label>
+            <input id="periodo-b-fin" type="date" value="2025-12-31" min="2023-01-01" onchange="actualizarAnalitica()" />
+          </div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi">
+            <span>Demanda Periodo A (Válida)</span>
+            <strong id="kpi-total-a">0</strong>
+            <small id="kpi-var-ab">Variación vs Periodo B: 0%</small>
+          </div>
+          <div class="kpi">
+            <span>Especialidad con mayor demanda</span>
+            <strong id="kpi-top-esp">—</strong>
+            <small id="kpi-top-share">Participación: 0%</small>
+          </div>
+          <div class="kpi">
+            <span>Mes con mayor demanda</span>
+            <strong id="kpi-mes-pico">—</strong>
+            <small id="kpi-mes-valle">Mes menor demanda: —</small>
+          </div>
+          <div class="kpi">
+            <span>Mayor crecimiento entre periodos</span>
+            <strong id="kpi-crecimiento">—</strong>
+            <small id="kpi-crecimiento-detalle">Comparativa Periodo A vs B</small>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-box">
+            <h3>Evolución Mensual Comparativa (Periodo A vs Periodo B)</h3>
+            <canvas id="chart-tendencia"></canvas>
+          </div>
+          <div class="chart-box">
+            <h3>Participación por Especialidad (%)</h3>
+            <canvas id="chart-participacion"></canvas>
+          </div>
+        </div>
+
+        <h3 style="margin-top: 18px;">Desglose Estratégico por Especialidad</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Especialidad</th>
+              <th>Periodo A</th>
+              <th>Periodo B</th>
+              <th>Variación</th>
+              <th>Tendencia</th>
+              <th>Participación % (Periodo A)</th>
+            </tr>
+          </thead>
+          <tbody id="analitica-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- MÓDULO 2: CAPTURA INDIVIDUAL CON DÍA Y HORA SIN EMPALME -->
+      <div id="capture-section" class="card hidden">
+        <h2>Registrar Consulta Médica (US-01)</h2>
+        <p class="muted">Fechas permitidas: <strong>01/01/2023</strong> hasta hoy. No se permiten dos consultas en la misma especialidad, día y hora.</p>
+        <form id="consulta-form" class="row">
+          <div class="field">
+            <label for="especialidad">Especialidad activa</label>
+            <select id="especialidad" required></select>
+          </div>
+          <div class="field">
+            <label for="fecha">Día de consulta</label>
+            <input id="fecha" type="date" min="2023-01-01" required />
+          </div>
+          <div class="field">
+            <label for="hora">Hora de consulta</label>
+            <input id="hora" type="time" value="09:00" required />
+          </div>
+          <div class="field">
+            <label for="estado-atencion">Estado de atención</label>
+            <select id="estado-atencion" required>
+              <option value="realizada">Realizada (cuenta para demanda)</option>
+              <option value="cancelada">Cancelada (no suma demanda)</option>
+            </select>
+          </div>
+          <button type="submit">Registrar consulta</button>
+        </form>
+        <div id="capture-msg" class="msg"></div>
+      </div>
+
+      <!-- MÓDULO 3: CARGA MASIVA DESDE EXCEL (.XLSX / .XLS) CON DÍA Y HORA -->
+      <div id="historial-section" class="card hidden">
+        <h2>Carga Masiva de Registros Históricos desde Excel (2023–2026)</h2>
+        <p class="muted">
+          Solo archivos de <strong>Excel (.xlsx o .xls)</strong> con encabezados:
+          <strong>especialidad</strong>, <strong>fecha</strong> (AAAA-MM-DD), <strong>hora</strong> (HH:MM) y <strong>atencion</strong> (<code>realizada</code> o <code>cancelada</code>).
+          Bloquea automáticamente horarios duplicados en la misma especialidad, día y hora.
+        </p>
+        <div class="row no-print" style="margin-top: 10px;">
+          <div class="field">
+            <label for="excel-file">Seleccionar archivo de Excel (.xlsx / .xls)</label>
+            <input id="excel-file" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" />
+          </div>
+          <button type="button" class="secondary" onclick="descargarPlantillaExcel()">Descargar plantilla Excel</button>
+          <button type="button" onclick="importarHistorialExcel()">Importar archivo Excel</button>
+        </div>
+        <div id="historial-msg" class="msg"></div>
+      </div>
+
+      <!-- MÓDULO 4: CATÁLOGO DE ESPECIALIDADES -->
+      <div id="especialidades-section" class="card hidden">
+        <h2>Catálogo de Especialidades (Inmutabilidad Histórica)</h2>
+        <p class="muted">Desactivar una especialidad impide nuevos registros futuros en ella, pero conserva intacto todo su historial.</p>
+        <form id="esp-form" class="row no-print" style="margin-bottom: 12px;">
+          <div class="field">
+            <label for="nueva-esp">Nombre de nueva especialidad</label>
+            <input id="nueva-esp" type="text" placeholder="Ej. Ginecología" required />
+          </div>
+          <button type="submit">Agregar especialidad</button>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>Especialidad</th>
+              <th>Estado</th>
+              <th class="no-print">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="esp-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- MÓDULO 5: REGISTROS Y FLUJO DE AUTORIZACIÓN -->
+      <div id="records-section" class="card">
+        <div class="row" style="justify-content: space-between; align-items: center;">
+          <div>
+            <h2>Registros de Consultas e Historial</h2>
+            <p class="muted">El historial está protegido contra edición libre; solo Administrador o Director pueden autorizar cambios de estado.</p>
+          </div>
+          <div class="field no-print" style="max-width: 240px;">
+            <label for="filtro-flujo">Filtrar por estado</label>
+            <select id="filtro-flujo" onchange="renderTablaConsultas()">
+              <option value="TODOS">Todos los registros</option>
+              <option value="pendiente_admin">Pendiente Administrador</option>
+              <option value="pendiente_director">Pendiente Director</option>
+              <option value="aprobada">Aprobadas</option>
+              <option value="rechazada">Rechazadas</option>
+            </select>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Día</th>
+              <th>Hora</th>
+              <th>Especialidad</th>
+              <th>Atención</th>
+              <th>Tipo</th>
+              <th>Estado flujo</th>
+              <th class="no-print">Autorización / Acción</th>
+            </tr>
+          </thead>
+          <tbody id="consultas-tbody"></tbody>
+        </table>
+        <div id="table-msg" class="msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://qkuiteurwqnllonvjqnl.supabase.co";
+    const SUPABASE_KEY = "sb_publishable__9q4FqOQtxAqFnQCM9PRWg_br4cfJGk";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let currentRol = null;
+    let especialidadesCache = [];
+    let consultasCache = [];
+    let chartTendencia = null;
+    let chartParticipacion = null;
+
+    function obtenerFechaHoyISO() {
+      const hoy = new Date();
+      const y = hoy.getFullYear();
+      const m = String(hoy.getMonth() + 1).padStart(2, "0");
+      const d = String(hoy.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    const hoyISO = obtenerFechaHoyISO();
+    const fechaInput = document.getElementById("fecha");
+    fechaInput.max = hoyISO;
+    fechaInput.value = hoyISO;
+    document.getElementById("periodo-a-fin").max = hoyISO;
+    document.getElementById("periodo-a-fin").value = hoyISO;
+    document.getElementById("periodo-a-inicio").max = hoyISO;
+    document.getElementById("periodo-b-inicio").max = hoyISO;
+    document.getElementById("periodo-b-fin").max = hoyISO;
+
+    function fillDemo(email) {
+      document.getElementById("email").value = email;
+      document.getElementById("password").focus();
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("login-msg");
+      msg.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) {
+        msg.textContent = "Error al iniciar sesión: " + error.message;
+        return;
+      }
+      await loadSession(data.user);
+    });
+
+    async function logout() {
+      await db.auth.signOut();
+      currentUser = null;
+      currentRol = null;
+      document.getElementById("app-section").classList.add("hidden");
+      document.getElementById("login-section").classList.remove("hidden");
+    }
+
+    async function loadSession(user) {
+      if (!user) return;
+      currentUser = user;
+
+      const { data: perfil, error } = await db
+        .from("perfiles")
+        .select("rol, correo")
+        .eq("id", user.id)
+        .single();
+
+      if (error || !perfil) {
+        document.getElementById("login-msg").textContent =
+          "Tu usuario inició sesión, pero no tiene rol asignado en la tabla perfiles.";
+        return;
+      }
+
+      currentRol = perfil.rol;
+      document.getElementById("login-section").classList.add("hidden");
+      document.getElementById("app-section").classList.remove("hidden");
+      document.getElementById("user-email").textContent = perfil.correo;
+      document.getElementById("user-rol").textContent = currentRol.toUpperCase();
+
+      configurarVistasPorRol();
+      await refreshAll();
+    }
+
+    function configurarVistasPorRol() {
+      const puedeVerAnalitica = ["administrador", "director"].includes(currentRol);
+      const puedeCapturar = ["recepcionista", "administrador"].includes(currentRol);
+      const puedeCargaMasiva = ["recepcionista", "administrador", "director"].includes(currentRol);
+      const puedeGestionarEsp = ["administrador", "director"].includes(currentRol);
+
+      document.getElementById("analytics-section").classList.toggle("hidden", !puedeVerAnalitica);
+      document.getElementById("capture-section").classList.toggle("hidden", !puedeCapturar);
+      document.getElementById("historial-section").classList.toggle("hidden", !puedeCargaMasiva);
+      document.getElementById("especialidades-section").classList.toggle("hidden", !puedeGestionarEsp);
+
+      const nav = document.getElementById("nav-tabs");
+      nav.innerHTML = "";
+      const secciones = [];
+      if (puedeVerAnalitica) secciones.push(["analytics-section", "Gráficas y Análisis de Demanda"]);
+      if (puedeCapturar) secciones.push(["capture-section", "Registrar Consulta"]);
+      if (puedeCargaMasiva) secciones.push(["historial-section", "Carga Masiva Excel"]);
+      if (puedeGestionarEsp) secciones.push(["especialidades-section", "Especialidades"]);
+      secciones.push(["records-section", "Registros y Autorizaciones"]);
+
+      secciones.forEach(([id, label]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn";
+        btn.textContent = label;
+        btn.onclick = () => document.getElementById(id).scrollIntoView({ behavior: "smooth" });
+        nav.appendChild(btn);
+      });
+    }
+
+    async function refreshAll() {
+      await loadEspecialidades();
+      await loadConsultas();
+    }
+
+    async function loadEspecialidades() {
+      const { data, error } = await db
+        .from("especialidades")
+        .select("id, nombre, activa")
+        .order("nombre", { ascending: true });
+
+      if (error) return;
+      especialidadesCache = data || [];
+
+      const select = document.getElementById("especialidad");
+      const filtroEsp = document.getElementById("filtro-esp");
+      const espPrevia = filtroEsp.value;
+
+      select.innerHTML = "";
+      filtroEsp.innerHTML = '<option value="TODAS">Todas las especialidades</option>';
+
+      especialidadesCache.forEach((esp) => {
+        if (esp.activa) {
+          const opt = document.createElement("option");
+          opt.value = esp.id;
+          opt.textContent = esp.nombre;
+          select.appendChild(opt);
+        }
+        const optF = document.createElement("option");
+        optF.value = esp.id;
+        optF.textContent = esp.nombre + (esp.activa ? "" : " (Inactiva)");
+        filtroEsp.appendChild(optF);
+      });
+
+      if (espPrevia) filtroEsp.value = espPrevia;
+
+      const tbody = document.getElementById("esp-tbody");
+      tbody.innerHTML = "";
+      especialidadesCache.forEach((esp) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${esp.nombre}</td>
+          <td><span class="badge ${esp.activa ? "ok" : "warn"}">${esp.activa ? "Activa" : "Inactiva (historial conservado)"}</span></td>
+          <td class="no-print">
+            <button type="button" class="secondary" onclick="toggleEspecialidad('${esp.id}', ${!esp.activa})">
+              ${esp.activa ? "Desactivar" : "Reactivar"}
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("esp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("nueva-esp");
+      const nombre = input.value.trim();
+      if (!nombre) return;
+      const { error } = await db.from("especialidades").insert({ nombre, activa: true });
+      if (!error) {
+        input.value = "";
+        await loadEspecialidades();
+      } else {
+        alert("No se pudo agregar: " + error.message);
+      }
+    });
+
+    async function toggleEspecialidad(id, nuevoEstado) {
+      const { error } = await db
+        .from("especialidades")
+        .update({ activa: nuevoEstado })
+        .eq("id", id);
+      if (error) {
+        alert("Error al cambiar estado: " + error.message);
+      } else {
+        await loadEspecialidades();
+      }
+    }
+
+    function normalizarHora(valor) {
+      if (typeof valor === "number" && valor >= 0 && valor < 1) {
+        const totalMin = Math.round(valor * 24 * 60);
+        const hh = String(Math.floor(totalMin / 60) % 24).padStart(2, "0");
+        const mm = String(totalMin % 60).padStart(2, "0");
+        return `${hh}:${mm}`;
+      }
+      const txt = String(valor || "").trim();
+      const match = txt.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (!match) return "";
+      const hh = Number(match[1]);
+      const mm = Number(match[2]);
+      if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return "";
+      return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    }
+
+    function existeEmpalmeHorario(espId, fecha, hora, extrasSet = null) {
+      const clave = `${espId}|${fecha}|${hora}`;
+      if (extrasSet && extrasSet.has(clave)) return true;
+      return consultasCache.some(
+        (c) =>
+          c.especialidad_id === espId &&
+          c.fecha_consulta === fecha &&
+          (c.hora_consulta || "08:00").slice(0, 5) === hora &&
+          c.estado_flujo !== "rechazada"
+      );
+    }
+
+    document.getElementById("consulta-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("capture-msg");
+      msg.textContent = "";
+
+      const especialidad_id = document.getElementById("especialidad").value;
+      const fecha_consulta = document.getElementById("fecha").value;
+      const horaNormalizada = normalizarHora(document.getElementById("hora").value);
+      const estado_atencion = document.getElementById("estado-atencion").value;
+      const hoy = obtenerFechaHoyISO();
+
+      if (!fecha_consulta || fecha_consulta < "2023-01-01" || fecha_consulta > hoy) {
+        msg.textContent = "Fecha fuera de rango: debe estar entre 2023-01-01 y hoy (" + hoy + ").";
+        msg.className = "msg err";
+        return;
+      }
+
+      if (!horaNormalizada) {
+        msg.textContent = "Ingresa una hora válida (formato HH:MM).";
+        msg.className = "msg err";
+        return;
+      }
+
+      if (existeEmpalmeHorario(especialidad_id, fecha_consulta, horaNormalizada)) {
+        msg.textContent = `Horario ocupado: ya existe una consulta en esa especialidad el ${fecha_consulta} a las ${horaNormalizada}.`;
+        msg.className = "msg err";
+        return;
+      }
+
+      // Intentamos guardar con hora_consulta; si la tabla aún no tiene esa columna, reintenta sin romper
+      let payload = {
+        especialidad_id,
+        fecha_consulta,
+        hora_consulta: horaNormalizada,
+        estado_atencion,
+        estado_flujo: "pendiente_admin",
+        es_historico: false,
+        creado_por: currentUser.id
+      };
+
+      let { error } = await db.from("consultas").insert(payload);
+      if (error && String(error.message).toLowerCase().includes("hora_consulta")) {
+        delete payload.hora_consulta;
+        ({ error } = await db.from("consultas").insert(payload));
+      }
+
+      if (error) {
+        msg.textContent = "Error al guardar: " + error.message;
+        msg.className = "msg err";
+      } else {
+        msg.textContent = `Consulta registrada (${fecha_consulta} ${horaNormalizada}) y enviada a revisión del Administrador.`;
+        msg.className = "msg ok-txt";
+        await loadConsultas();
+      }
+    });
+
+    function descargarPlantillaExcel() {
+      if (typeof XLSX === "undefined") {
+        alert("No se pudo cargar la librería de Excel. Verifica tu conexión a internet.");
+        return;
+      }
+      const nombres = especialidadesCache.map((e) => e.nombre);
+      const e1 = nombres[0] || "Medicina General";
+      const e2 = nombres[1] || e1;
+
+      const filasEjemplo = [
+        { especialidad: e1, fecha: "2025-02-14", hora: "09:00", atencion: "realizada" },
+        { especialidad: e1, fecha: "2025-02-14", hora: "10:00", atencion: "realizada" },
+        { especialidad: e2, fecha: "2026-01-18", hora: "11:30", atencion: "realizada" },
+        { especialidad: e2, fecha: "2026-03-09", hora: "16:00", atencion: "cancelada" }
+      ];
+
+      const ws = XLSX.utils.json_to_sheet(filasEjemplo);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Historial_Consultas");
+      XLSX.writeFile(wb, "plantilla_historial_salud_para_todos.xlsx");
+    }
+
+    function normalizarFechaExcel(valor) {
+      if (typeof valor === "number") {
+        const parsed = XLSX.SSF.parse_date_code(valor);
+        if (!parsed) return "";
+        const y = String(parsed.y).padStart(4, "0");
+        const m = String(parsed.m).padStart(2, "0");
+        const d = String(parsed.d).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+      if (valor instanceof Date && !isNaN(valor)) {
+        const y = valor.getFullYear();
+        const m = String(valor.getMonth() + 1).padStart(2, "0");
+        const d = String(valor.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+      return String(valor || "").trim();
+    }
+
+    async function importarHistorialExcel() {
+      const msg = document.getElementById("historial-msg");
+      msg.textContent = "";
+
+      if (typeof XLSX === "undefined") {
+        msg.textContent = "Error: no está disponible la librería para leer archivos Excel.";
+        msg.className = "msg err";
+        return;
+      }
+
+      const fileInput = document.getElementById("excel-file");
+      const file = fileInput.files?.[0];
+      if (!file) {
+        msg.textContent = "Selecciona primero un archivo de Excel (.xlsx o .xls).";
+        msg.className = "msg err";
+        return;
+      }
+
+      const nombreLower = file.name.toLowerCase();
+      if (!nombreLower.endsWith(".xlsx") && !nombreLower.endsWith(".xls")) {
+        msg.textContent = "Formato no permitido: solo se aceptan archivos de Excel (.xlsx o .xls).";
+        msg.className = "msg err";
+        return;
+      }
+
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: "array" });
+      const primeraHoja = wb.SheetNames[0];
+      const filas = XLSX.utils.sheet_to_json(wb.Sheets[primeraHoja], { defval: "" });
+
+      if (!filas.length) {
+        msg.textContent = "El archivo de Excel está vacío.";
+        msg.className = "msg err";
+        return;
+      }
+
+      const hoy = obtenerFechaHoyISO();
+      const registros = [];
+      const errores = [];
+      const horariosEnLote = new Set();
+
+      const mapaEsp = new Map(
+        especialidadesCache.map((esp) => [esp.nombre.trim().toLowerCase(), esp.id])
+      );
+
+      filas.forEach((fila, idx) => {
+        const keysLower = {};
+        Object.keys(fila).forEach((k) => {
+          keysLower[k.trim().toLowerCase()] = fila[k];
+        });
+
+        const espNombre = String(keysLower.especialidad || keysLower.area || "").trim();
+        const fecha = normalizarFechaExcel(keysLower.fecha || keysLower.fecha_consulta);
+        const hora = normalizarHora(keysLower.hora || keysLower.hora_consulta || "08:00");
+        const atencion = String(keysLower.atencion || keysLower.estado || keysLower.estado_atencion || "")
+          .trim()
+          .toLowerCase();
+
+        const filaNum = idx + 2;
+        const espId = mapaEsp.get(espNombre.toLowerCase());
+        const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(fecha) && fecha >= "2023-01-01" && fecha <= hoy;
+        const atencionValida = ["realizada", "cancelada"].includes(atencion);
+
+        if (!espId) {
+          errores.push(`Fila ${filaNum}: especialidad "${espNombre}" no encontrada`);
+          return;
+        }
+        if (!fechaValida) {
+          errores.push(`Fila ${filaNum}: fecha "${fecha}" inválida o fuera de rango (2023-01-01 a ${hoy})`);
+          return;
+        }
+        if (!hora) {
+          errores.push(`Fila ${filaNum}: hora inválida (usa formato HH:MM)`);
+          return;
+        }
+        if (!atencionValida) {
+          errores.push(`Fila ${filaNum}: atención "${atencion}" debe ser realizada o cancelada`);
+          return;
+        }
+        if (existeEmpalmeHorario(espId, fecha, hora, horariosEnLote)) {
+          errores.push(`Fila ${filaNum}: horario ocupado (${espNombre} el ${fecha} a las ${hora})`);
+          return;
+        }
+
+        horariosEnLote.add(`${espId}|${fecha}|${hora}`);
+        registros.push({
+          especialidad_id: espId,
+          fecha_consulta: fecha,
+          hora_consulta: hora,
+          estado_atencion: atencion,
+          estado_flujo: "pendiente_admin",
+          es_historico: true,
+          creado_por: currentUser.id
+        });
+      });
+
+      if (errores.length > 0) {
+        msg.textContent = "Bloqueado por validaciones: " + errores.slice(0, 4).join(" | ");
+        msg.className = "msg err";
+        return;
+      }
+
+      let { error } = await db.from("consultas").insert(registros);
+      if (error && String(error.message).toLowerCase().includes("hora_consulta")) {
+        const sinHora = registros.map(({ hora_consulta, ...resto }) => resto);
+        ({ error } = await db.from("consultas").insert(sinHora));
+      }
+
+      if (error) {
+        msg.textContent = "Error al guardar historial: " + error.message;
+        msg.className = "msg err";
+      } else {
+        msg.textContent = `Se importaron ${registros.length} registros históricos sin empalmes de horario.`;
+        msg.className = "msg ok-txt";
+        fileInput.value = "";
+        await loadConsultas();
+      }
+    }
+
+    async function loadConsultas() {
+      let { data, error } = await db
+        .from("consultas")
+        .select("id, fecha_consulta, hora_consulta, estado_atencion, estado_flujo, es_historico, especialidad_id, especialidades(nombre)")
+        .order("fecha_consulta", { ascending: false });
+
+      if (error && String(error.message).toLowerCase().includes("hora_consulta")) {
+        ({ data, error } = await db
+          .from("consultas")
+          .select("id, fecha_consulta, estado_atencion, estado_flujo, es_historico, especialidad_id, especialidades(nombre)")
+          .order("fecha_consulta", { ascending: false }));
+      }
+
+      const tableMsg = document.getElementById("table-msg");
+      tableMsg.textContent = "";
+
+      if (error) {
+        tableMsg.textContent = "Error al cargar consultas: " + error.message;
+        tableMsg.className = "msg err";
+        return;
+      }
+
+      consultasCache = data || [];
+      renderTablaConsultas();
+
+      if (["administrador", "director"].includes(currentRol)) {
+        actualizarAnalitica();
+      }
+    }
+
+    function renderTablaConsultas() {
+      const filtro = document.getElementById("filtro-flujo").value;
+      const tbody = document.getElementById("consultas-tbody");
+      tbody.innerHTML = "";
+
+      const filtradas = consultasCache.filter((c) => filtro === "TODOS" || c.estado_flujo === filtro);
+
+      filtradas.forEach((c) => {
+        const espNombre = c.especialidades?.nombre || "Especialidad";
+        const horaTexto = (c.hora_consulta || "08:00").slice(0, 5);
+        const tipoTexto = c.es_historico ? "Histórico (protegido)" : "Consulta del periodo";
+        let accionesHtml = `<span class="muted">Solo lectura</span>`;
+
+        if (c.estado_flujo === "aprobada") {
+          accionesHtml = `<span class="muted">Aprobada e inmutable</span>`;
+        } else if (c.es_historico) {
+          if (currentRol === "administrador" && c.estado_flujo === "pendiente_admin") {
+            accionesHtml = `
+              <button type="button" class="warn" onclick="cambiarEstado('${c.id}', 'pendiente_director', true)">
+                Autorizar historial a Director
+              </button>
+            `;
+          } else if (currentRol === "director" && c.estado_flujo === "pendiente_director") {
+            accionesHtml = `
+              <button type="button" onclick="cambiarEstado('${c.id}', 'aprobada', true)">
+                Autorización final historial
+              </button>
+            `;
+          } else {
+            accionesHtml = `<span class="muted">Requiere autorización Admin/Director</span>`;
+          }
+        } else {
+          if (currentRol === "administrador" && c.estado_flujo === "pendiente_admin") {
+            accionesHtml = `
+              <button type="button" onclick="cambiarEstado('${c.id}', 'pendiente_director', false)">Validar a Director</button>
+              <button type="button" class="danger" onclick="cambiarEstado('${c.id}', 'rechazada', false)">Rechazar</button>
+            `;
+          } else if (currentRol === "director" && c.estado_flujo === "pendiente_director") {
+            accionesHtml = `
+              <button type="button" onclick="cambiarEstado('${c.id}', 'aprobada', false)">Aprobar final</button>
+              <button type="button" class="danger" onclick="cambiarEstado('${c.id}', 'rechazada', false)">Rechazar</button>
+            `;
+          }
+        }
+
+        const badgeClass =
+          c.estado_flujo === "aprobada" ? "ok" : c.estado_flujo === "rechazada" ? "danger" : "warn";
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${c.fecha_consulta}</td>
+          <td>${horaTexto}</td>
+          <td>${espNombre}</td>
+          <td>${c.estado_atencion}</td>
+          <td>${tipoTexto}</td>
+          <td><span class="badge ${badgeClass}">${c.estado_flujo}</span></td>
+          <td class="no-print">${accionesHtml}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function cambiarEstado(id, nuevoEstado, esAutorizacionHistorico) {
+      if (esAutorizacionHistorico && !["administrador", "director"].includes(currentRol)) {
+        alert("Solo Administrador o Director pueden autorizar registros históricos.");
+        return;
+      }
+
+      const payload = { estado_flujo: nuevoEstado };
+      if (nuevoEstado === "pendiente_director") {
+        payload.revisado_admin_por = currentUser.id;
+      } else if (nuevoEstado === "aprobada") {
+        payload.aprobado_director_por = currentUser.id;
+      }
+
+      const { error } = await db.from("consultas").update(payload).eq("id", id);
+      const tableMsg = document.getElementById("table-msg");
+      if (error) {
+        tableMsg.textContent = "La base de datos bloqueó la operación: " + error.message;
+        tableMsg.className = "msg err";
+      } else {
+        tableMsg.textContent = esAutorizacionHistorico
+          ? `Autorización formal de historial registrada (${nuevoEstado}).`
+          : `Estado actualizado a ${nuevoEstado}.`;
+        tableMsg.className = "msg ok-txt";
+        await loadConsultas();
+      }
+    }
+
+    function actualizarAnalitica() {
+      const validas = consultasCache.filter(
+        (r) => r.estado_flujo === "aprobada" && r.estado_atencion === "realizada"
+      );
+
+      const espFiltro = document.getElementById("filtro-esp").value;
+      const aIni = document.getElementById("periodo-a-inicio").value;
+      const aFin = document.getElementById("periodo-a-fin").value;
+      const bIni = document.getElementById("periodo-b-inicio").value;
+      const bFin = document.getElementById("periodo-b-fin").value;
+
+      const enPeriodoA = validas.filter(
+        (r) =>
+          (!aIni || r.fecha_consulta >= aIni) &&
+          (!aFin || r.fecha_consulta <= aFin) &&
+          (espFiltro === "TODAS" || r.especialidad_id === espFiltro)
+      );
+
+      const enPeriodoB = validas.filter(
+        (r) =>
+          (!bIni || r.fecha_consulta >= bIni) &&
+          (!bFin || r.fecha_consulta <= bFin) &&
+          (espFiltro === "TODAS" || r.especialidad_id === espFiltro)
+      );
+
+      const totalA = enPeriodoA.length;
+      const totalB = enPeriodoB.length;
+      document.getElementById("kpi-total-a").textContent = totalA;
+
+      let textoVar = "Sin base en Periodo B";
+      if (totalB > 0) {
+        const pct = (((totalA - totalB) / totalB) * 100).toFixed(1);
+        const signo = pct > 0 ? "+" : "";
+        textoVar = `${signo}${pct}% (${totalA} vs ${totalB} en Periodo B)`;
+      } else if (totalA > 0) {
+        textoVar = `+100% (0 en Periodo B)`;
+      }
+      document.getElementById("kpi-var-ab").textContent = "Variación: " + textoVar;
+
+      const todasA = validas.filter((r) => (!aIni || r.fecha_consulta >= aIni) && (!aFin || r.fecha_consulta <= aFin));
+      const todasB = validas.filter((r) => (!bIni || r.fecha_consulta >= bIni) && (!bFin || r.fecha_consulta <= bFin));
+
+      const mapaStats = new Map();
+      especialidadesCache.forEach((e) => {
+        mapaStats.set(e.nombre, { a: 0, b: 0 });
+      });
+
+      todasA.forEach((r) => {
+        const nom = r.especialidades?.nombre || "Sin especialidad";
+        if (!mapaStats.has(nom)) mapaStats.set(nom, { a: 0, b: 0 });
+        mapaStats.get(nom).a += 1;
+      });
+
+      todasB.forEach((r) => {
+        const nom = r.especialidades?.nombre || "Sin especialidad";
+        if (!mapaStats.has(nom)) mapaStats.set(nom, { a: 0, b: 0 });
+        mapaStats.get(nom).b += 1;
+      });
+
+      let topEsp = "—";
+      let topCant = 0;
+      let mayorCrecEsp = "—";
+      let mayorCrecDiff = -Infinity;
+
+      const tbody = document.getElementById("analitica-tbody");
+      tbody.innerHTML = "";
+
+      const labelsEsp = [];
+      const valoresEspA = [];
+
+      for (const [nombre, st] of mapaStats.entries()) {
+        if (st.a > topCant) {
+          topCant = st.a;
+          topEsp = nombre;
+        }
+        const diff = st.a - st.b;
+        if (diff > mayorCrecDiff && (st.a > 0 || st.b > 0)) {
+          mayorCrecDiff = diff;
+          mayorCrecEsp = nombre;
+        }
+
+        const share = todasA.length > 0 ? ((st.a / todasA.length) * 100).toFixed(1) : "0.0";
+        const varPct =
+          st.b > 0
+            ? `${diff >= 0 ? "+" : ""}${(((st.a - st.b) / st.b) * 100).toFixed(1)}%`
+            : st.a > 0
+            ? "+100%"
+            : "0%";
+        const tendencia = diff > 0 ? "Crecimiento" : diff < 0 ? "Disminución" : "Estable";
+
+        if (st.a > 0) {
+          labelsEsp.push(nombre);
+          valoresEspA.push(st.a);
+        }
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${nombre}</strong></td>
+          <td>${st.a}</td>
+          <td>${st.b}</td>
+          <td>${varPct} (${diff >= 0 ? "+" : ""}${diff})</td>
+          <td>${tendencia}</td>
+          <td>${share}%</td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      const topShare = todasA.length > 0 ? ((topCant / todasA.length) * 100).toFixed(1) : "0.0";
+      document.getElementById("kpi-top-esp").textContent = topCant > 0 ? topEsp : "—";
+      document.getElementById("kpi-top-share").textContent = `Participación: ${topShare}% (${topCant} consultas)`;
+
+      document.getElementById("kpi-crecimiento").textContent =
+        mayorCrecDiff > -Infinity && mayorCrecDiff > 0 ? mayorCrecEsp : "Sin incremento";
+      document.getElementById("kpi-crecimiento-detalle").textContent =
+        mayorCrecDiff > -Infinity && mayorCrecDiff > 0
+          ? `+${mayorCrecDiff} consultas respecto a Periodo B`
+          : "Sin cambios positivos en el rango";
+
+      const mesesNombres = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+      const serieA = Array(12).fill(0);
+      const serieB = Array(12).fill(0);
+
+      enPeriodoA.forEach((r) => {
+        const m = parseInt(r.fecha_consulta.slice(5, 7), 10) - 1;
+        if (m >= 0 && m < 12) serieA[m] += 1;
+      });
+
+      enPeriodoB.forEach((r) => {
+        const m = parseInt(r.fecha_consulta.slice(5, 7), 10) - 1;
+        if (m >= 0 && m < 12) serieB[m] += 1;
+      });
+
+      let maxMesIdx = -1;
+      let maxMesVal = 0;
+      let minMesIdx = -1;
+      let minMesVal = Infinity;
+
+      serieA.forEach((val, idx) => {
+        if (val > maxMesVal) {
+          maxMesVal = val;
+          maxMesIdx = idx;
+        }
+        if (val > 0 && val < minMesVal) {
+          minMesVal = val;
+          minMesIdx = idx;
+        }
+      });
+
+      document.getElementById("kpi-mes-pico").textContent =
+        maxMesIdx >= 0 ? `${mesesNombres[maxMesIdx]} (${maxMesVal})` : "—";
+      document.getElementById("kpi-mes-valle").textContent =
+        minMesIdx >= 0 ? `Mes menor demanda: ${mesesNombres[minMesIdx]} (${minMesVal})` : "Mes menor demanda: —";
+
+      renderGraficas(mesesNombres, serieA, serieB, labelsEsp, valoresEspA);
+    }
+
+    function renderGraficas(mesesLabels, serieA, serieB, labelsEsp, valoresEspA) {
+      const ctx1 = document.getElementById("chart-tendencia");
+      if (chartTendencia) chartTendencia.destroy();
+      chartTendencia = new Chart(ctx1, {
+        type: "bar",
+        data: {
+          labels: mesesLabels,
+          datasets: [
+            {
+              label: "Periodo A (Actual / Seleccionado)",
+              data: serieA,
+              backgroundColor: "#0f766e"
+            },
+            {
+              label: "Periodo B (Comparación)",
+              data: serieB,
+              backgroundColor: "#94a3b8"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { position: "top" } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+
+      const ctx2 = document.getElementById("chart-participacion");
+      if (chartParticipacion) chartParticipacion.destroy();
+      chartParticipacion = new Chart(ctx2, {
+        type: "doughnut",
+        data: {
+          labels: labelsEsp.length ? labelsEsp : ["Sin datos aprobados"],
+          datasets: [
+            {
+              data: valoresEspA.length ? valoresEspA : [1],
+              backgroundColor: ["#0f766e", "#0284c7", "#f59e0b", "#6366f1", "#10b981", "#ec4899"]
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    }
+
+    function exportarReporteExcel() {
+      if (typeof XLSX === "undefined") {
+        alert("No se pudo cargar la librería de Excel.");
+        return;
+      }
+      const filas = [];
+      document.querySelectorAll("#analitica-tbody tr").forEach((tr) => {
+        const tds = tr.querySelectorAll("td");
+        if (tds.length >= 6) {
+          filas.push({
+            especialidad: tds[0].textContent.trim(),
+            periodo_a: Number(tds[1].textContent.trim()) || 0,
+            periodo_b: Number(tds[2].textContent.trim()) || 0,
+            variacion: tds[3].textContent.trim(),
+            tendencia: tds[4].textContent.trim(),
+            participacion_pct: tds[5].textContent.trim()
+          });
+        }
+      });
+      const ws = XLSX.utils.json_to_sheet(filas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Reporte_Demanda");
+      XLSX.writeFile(wb, `reporte_demanda_salud_para_todos_${obtenerFechaHoyISO()}.xlsx`);
+    }
+
+    db.auth.getSession().then(({ data }) => {
+      if (data?.session?.user) {
+        loadSession(data.session.user);
+      }
+    });
+  </script>
+</body>
+</html>
